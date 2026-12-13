@@ -286,6 +286,10 @@
             <div class="wifi-head">
                 <span class="wifi-head-emoji" aria-hidden="true">&#x1F4F6;</span>
                 <span class="wifi-head-label" id="wifi-title" data-i18n-group="wifiLabel"><span class="lang lang-en" lang="en">Wi-Fi</span><span class="lang lang-ja" lang="ja" hidden>Wi-Fi</span><span class="lang lang-zh" lang="zh-Hans" hidden>Wi-Fi</span><span class="lang lang-ko" lang="ko" hidden>Wi-Fi</span><span class="lang lang-fr" lang="fr" hidden>Wi-Fi</span><span class="lang lang-es" lang="es" hidden>Wi-Fi</span></span>
+                <button class="qr-toggle" id="qrToggle" onclick="toggleQR()" aria-expanded="false" aria-controls="wifiQr">
+                    <span class="qr-ico" aria-hidden="true">&#x25A3;</span>
+                    <span data-i18n-group="qrBtn"><span class="lang lang-en" lang="en">QR</span><span class="lang lang-ja" lang="ja" hidden>QR</span><span class="lang lang-zh" lang="zh-Hans" hidden>QR</span><span class="lang lang-ko" lang="ko" hidden>QR</span><span class="lang lang-fr" lang="fr" hidden>QR</span><span class="lang lang-es" lang="es" hidden>QR</span></span>
+                </button>
             </div>
             <div class="wifi-rows">
                 <button class="wifi-row" onclick="copyWifi(this, 'Cube Nishi Asakusa')" data-i18n-aria-label="copyNetwork" aria-label="Copy network name">
@@ -293,8 +297,16 @@
                     <span class="wifi-row-val">Cube Nishi Asakusa</span>
                     <span class="wifi-row-action" aria-hidden="true">&#x29C9;</span>
                 </button>
+                <button class="wifi-row" onclick="copyWifi(this, 'hello.nishiasakusa')" aria-label="Copy password">
+                    <span class="wifi-row-label" data-i18n-group="passLabel"><span class="lang lang-en" lang="en">Password</span><span class="lang lang-ja" lang="ja" hidden>パスワード</span><span class="lang lang-zh" lang="zh-Hans" hidden>密码</span><span class="lang lang-ko" lang="ko" hidden>비밀번호</span><span class="lang lang-fr" lang="fr" hidden>Mot de passe</span><span class="lang lang-es" lang="es" hidden>Contraseña</span></span>
+                    <span class="wifi-row-val">hello.nishiasakusa</span>
+                    <span class="wifi-row-action" aria-hidden="true">&#x29C9;</span>
+                </button>
             </div>
-            <p class="wifi-qr-hint" data-i18n-group="wifiPrivate"><span class="lang lang-en" lang="en">Please contact us privately for connection details.</span><span class="lang lang-ja" lang="ja" hidden>接続情報は個別メッセージでお問い合わせください。</span><span class="lang lang-zh" lang="zh-Hans" hidden>请通过私人消息向我们询问连接信息。</span><span class="lang lang-ko" lang="ko" hidden>연결 정보는 개별 메시지로 문의해 주세요.</span><span class="lang lang-fr" lang="fr" hidden>Contactez-nous par message privé pour les informations de connexion.</span><span class="lang lang-es" lang="es" hidden>Consulte los datos de conexión por mensaje privado.</span></p>
+            <div class="wifi-qr" id="wifiQr">
+                <img id="wifiQrImg" alt="Wi-Fi QR code" width="200" height="200">
+                <p class="wifi-qr-hint" data-i18n-group="qrHint"><span class="lang lang-en" lang="en">Scan with your camera to connect</span><span class="lang lang-ja" lang="ja" hidden>カメラでスキャンして接続</span><span class="lang lang-zh" lang="zh-Hans" hidden>用相机扫描即可连接</span><span class="lang lang-ko" lang="ko" hidden>카메라로 스캔하여 연결</span><span class="lang lang-fr" lang="fr" hidden>Scannez avec votre caméra pour vous connecter</span><span class="lang lang-es" lang="es" hidden>Escanea con tu cámara para conectar</span></p>
+            </div>
         </section>
         <nav class="menu" data-i18n-aria-label="guestMenu" aria-label="Guest menu">
             <div class="menu-group">
@@ -413,6 +425,7 @@
         <span id="toastText">Copied!</span>
     </div>
     <script src="assets/i18n.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs@master/qrcode.min.js" defer></script>
     <script>
         const CONFIG = {
             workerUrl: 'https://concierge.info-tsumugi4.workers.dev',
@@ -809,6 +822,43 @@ window.I18N_STRINGS = UI_STRINGS;
             t.classList.add('show');
             clearTimeout(showToast._t);
             showToast._t = setTimeout(() => t.classList.remove('show'), 1800);
+        }
+
+                const WIFI = { ssid: 'Cube Nishi Asakusa', password: 'hello.nishiasakusa', type: 'WPA' }
+
+let qrRendered = false;
+        function toggleQR() {
+            const panel = document.getElementById('wifiQr');
+            const btn = document.getElementById('qrToggle');
+            const open = !panel.classList.contains('visible');
+            panel.classList.toggle('visible', open);
+            btn.setAttribute('aria-expanded', String(open));
+            if (open && !qrRendered) renderQR();
+        }
+
+        function wifiQrString() {
+            const esc = s => String(s).replace(/([\\;,":])/g, '\\$1');
+            return `WIFI:T:${WIFI.type};S:${esc(WIFI.ssid)};P:${esc(WIFI.password)};;`;
+        }
+
+        function renderQR() {
+            const img = document.getElementById('wifiQrImg');
+            const payload = wifiQrString();
+            const tryLib = () => {
+                if (typeof QRCode === 'undefined') return false;
+                try {
+                    const tmp = document.createElement('div');
+                    new QRCode(tmp, { text: payload, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+                    const canvas = tmp.querySelector('canvas');
+                    if (canvas) { img.src = canvas.toDataURL('image/png'); qrRendered = true; return true; }
+                    const imgEl = tmp.querySelector('img');
+                    if (imgEl && imgEl.src) { img.src = imgEl.src; qrRendered = true; return true; }
+                } catch {}
+                return false;
+            };
+            if (tryLib()) return;
+            img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(payload)}`;
+            qrRendered = true;
         }
 
         document.getElementById('chatInput').addEventListener('keydown', e => {
